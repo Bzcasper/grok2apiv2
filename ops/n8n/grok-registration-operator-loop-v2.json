@@ -1,0 +1,660 @@
+{
+  "id": "grokRegMailboxCycleV1",
+  "name": "Grok Registration Isolated - Operator Loop v2",
+  "active": false,
+  "isArchived": false,
+  "versionId": "36f2ad3f-fa96-4307-9a4b-adc370448094",
+  "triggerCount": 0,
+  "pinData": {},
+  "meta": {},
+  "tags": [],
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "n8nUserAuth",
+        "requireExecuteAccess": true,
+        "formTitle": "Grok Registration Isolated Operator",
+        "formDescription": "One authenticated operator workflow. Choose Mailbox Cycle to create rotating temp mailboxes and poll them, or Token Ingest to store only tokens you manually paste here.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Mode",
+              "fieldName": "mode",
+              "fieldType": "dropdown",
+              "defaultValue": "Mailbox Cycle",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Mailbox Cycle"
+                  },
+                  {
+                    "option": "Token Ingest"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Mailbox Count",
+              "fieldName": "mailbox_count",
+              "fieldType": "number",
+              "defaultValue": "10",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Poll Delay Seconds",
+              "fieldName": "poll_seconds",
+              "fieldType": "number",
+              "defaultValue": "15",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Max Poll Attempts",
+              "fieldName": "max_poll_attempts",
+              "fieldType": "number",
+              "defaultValue": "8",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Tokens / Cookie Lines (Token Ingest only)",
+              "fieldName": "tokens",
+              "fieldType": "textarea",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Pool (Token Ingest only)",
+              "fieldName": "pool",
+              "fieldType": "text",
+              "defaultValue": "ssoBasic",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Note",
+              "fieldName": "note",
+              "fieldType": "textarea",
+              "requiredField": false
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "buttonLabel": "Run Operator Task"
+        }
+      },
+      "id": "e54a79d7-bbdd-4302-89de-14e9470cc757",
+      "name": "Operator Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -1160,
+        0
+      ],
+      "webhookId": "bf28bbe0-3fc4-4e2c-9e2b-f5473ea008dd"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b476abb-d73b-4a49-9f13-5ec8b45de216",
+              "leftValue": "={{ $json.mode }}",
+              "rightValue": "Token Ingest",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cef9ff82-8017-4c98-86b9-9b4215cd81e1",
+      "name": "Token Ingest Mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const src=$input.first().json; const lines=String(src.tokens||'').split(/\\r?\\n/).map(v=>v.trim()).filter(Boolean); if(!lines.length) throw new Error('Token Ingest mode requires operator-supplied token lines'); const limited=lines.slice(0,100); return limited.map((token,i)=>({json:{token,pool:String(src.pool||'ssoBasic'),note:String(src.note||''),sequence:i+1,total:limited.length}}));"
+      },
+      "id": "4dd73cd8-eb5c-4d15-9413-963c5876f358",
+      "name": "Split Operator Tokens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -680,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "53e8e379-22f5-4707-a904-430ce091e6b5",
+      "name": "Loop Operator Tokens",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -440,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://grok-register-ingest:8000/api/v1/register/token-ingest",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ tokens: [$json.token], pool: $json.pool || 'ssoBasic', note: $json.note || '', source: 'n8n_manual_loop' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": false
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "99b57f42-4815-47f2-b3c7-9af7acfafdc1",
+      "name": "Ingest Operator Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -180,
+        -320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "grokRegisterIngestAuth01",
+          "name": "Grok Register Ingest Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$json.body??$json; return [{json:{status:r.status||'unknown',pool:r.pool||'',received:Number(r.received||0),normalized:Number(r.normalized||0),added:Number(r.added||0),duplicates:Number(r.duplicates||0),invalid:Number(r.invalid||0),tokens:r.tokens??[],duplicate_tokens:r.duplicate_tokens??[]}}];"
+      },
+      "id": "5fdca456-8eeb-4317-8e71-444d9f0f5fc7",
+      "name": "Sanitize Ingest Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(i=>i.json); const sum=k=>rows.reduce((a,r)=>a+Number(r[k]||0),0); return [{json:{mode:'token_ingest',requests:rows.length,received:sum('received'),normalized:sum('normalized'),added:sum('added'),duplicates:sum('duplicates'),invalid:sum('invalid'),results:rows}}];"
+      },
+      "id": "90a8e077-a06b-4b09-a2d8-24be8a1040b4",
+      "name": "Token Run Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -180,
+        -540
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s=$input.first().json; const count=Math.max(1,Math.min(100,Number(s.mailbox_count||10))); const poll=Math.max(1,Math.min(300,Number(s.poll_seconds||15))); const attempts=Math.max(1,Math.min(60,Number(s.max_poll_attempts||8))); return Array.from({length:count},(_,i)=>({json:{sequence:i+1,total:count,poll_seconds:poll,max_attempts:attempts}}));"
+      },
+      "id": "c9dca595-d1eb-48a3-bfb3-58bec95a039b",
+      "name": "Prepare Mailbox Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -680,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "04f3e5eb-e49d-439a-8ae2-c10996dfd216",
+      "name": "Loop Mailboxes",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -440,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://grok-register-ingest:8000/mailbox/create?sequence=' + $json.sequence + '&poll_seconds=' + $json.poll_seconds + '&max_attempts=' + $json.max_attempts }}",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={} ",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "5fc7affd-9122-4a83-bacd-b761e743b163",
+      "name": "Create Rotating Mailbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -180,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r=$json; const address=String(r.result?.email||''); if(!address) throw new Error('Mailbox creation returned no email address'); return [{json:{address,domain:String(r.result?.domain||address.split('@').pop()||''),sequence:Number(r.sequence||0),attempt:1,poll_seconds:Number(r.poll_seconds||15),max_attempts:Number(r.max_attempts||8)}}];"
+      },
+      "id": "fba9cdbc-83a9-464a-8f7a-afd68810d1ce",
+      "name": "Initialize Poll State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.poll_seconds }}"
+      },
+      "id": "53ea7fcd-0fdd-431d-9a19-f2515b14bc43",
+      "name": "Wait Before Inbox Poll",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        340,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://grok-register-ingest:8000/mailbox/poll?address=' + encodeURIComponent($json.address) + '&attempt=' + $json.attempt + '&sequence=' + $json.sequence + '&poll_seconds=' + $json.poll_seconds + '&max_attempts=' + $json.max_attempts }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "03ad6887-fbe4-44c9-9472-68e270789008",
+      "name": "Poll Inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        600,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eeda782a-a7af-4e45-a0ad-dad7729c10ca",
+              "leftValue": "={{ Number($json.count || 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7884daa2-f821-4c47-978a-dffeadedc8ed",
+      "name": "Inbox Has Mail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        860,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i=>({json:{status:'found',address:i.json.address,domain:i.json.domain,sequence:i.json.sequence,attempts:i.json.attempt,count:i.json.count,messages:i.json.messages??[]}}));"
+      },
+      "id": "10fb75bb-0dbb-4f27-be7b-03d1a8ed8fa2",
+      "name": "Mark Mailbox Found",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1110,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d92dea41-54b0-40bd-8401-2d19b4775a81",
+              "leftValue": "={{ Number($json.attempt || 1) }}",
+              "rightValue": "={{ Number($json.max_attempts || 1) }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "66dd9350-95e6-4dd5-ad9e-1dbc443c5fa6",
+      "name": "Can Poll Again?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1110,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i=>({json:{...i.json,attempt:Number(i.json.attempt||1)+1}}));"
+      },
+      "id": "19b4b2da-929d-4487-bbd0-a926310b6244",
+      "name": "Increment Poll Attempt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i=>({json:{status:'timeout',address:i.json.address,domain:i.json.domain,sequence:i.json.sequence,attempts:i.json.attempt,count:0,messages:[]}}));"
+      },
+      "id": "58ad3645-1861-4164-9538-7cc978a57ea7",
+      "name": "Mark Mailbox Timeout",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(i=>i.json); const domains={}; for(const r of rows) domains[r.domain]=(domains[r.domain]||0)+1; return [{json:{mode:'mailbox_cycle',mailboxes:rows.length,found:rows.filter(r=>r.status==='found').length,timed_out:rows.filter(r=>r.status==='timeout').length,domains,results:rows}}];"
+      },
+      "id": "7cf1b504-9648-41ba-90cf-ff11605ecfb4",
+      "name": "Mailbox Run Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -180,
+        580
+      ]
+    }
+  ],
+  "connections": {
+    "Operator Form": {
+      "main": [
+        [
+          {
+            "node": "Token Ingest Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Ingest Mode?": {
+      "main": [
+        [
+          {
+            "node": "Split Operator Tokens",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Mailbox Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Operator Tokens": {
+      "main": [
+        [
+          {
+            "node": "Loop Operator Tokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Operator Tokens": {
+      "main": [
+        [
+          {
+            "node": "Token Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ingest Operator Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ingest Operator Token": {
+      "main": [
+        [
+          {
+            "node": "Sanitize Ingest Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize Ingest Result": {
+      "main": [
+        [
+          {
+            "node": "Loop Operator Tokens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Mailbox Jobs": {
+      "main": [
+        [
+          {
+            "node": "Loop Mailboxes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Mailboxes": {
+      "main": [
+        [
+          {
+            "node": "Mailbox Run Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Rotating Mailbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Rotating Mailbox": {
+      "main": [
+        [
+          {
+            "node": "Initialize Poll State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Poll State": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Inbox Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Inbox Poll": {
+      "main": [
+        [
+          {
+            "node": "Poll Inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Inbox": {
+      "main": [
+        [
+          {
+            "node": "Inbox Has Mail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inbox Has Mail?": {
+      "main": [
+        [
+          {
+            "node": "Mark Mailbox Found",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Can Poll Again?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Mailbox Found": {
+      "main": [
+        [
+          {
+            "node": "Loop Mailboxes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Poll Again?": {
+      "main": [
+        [
+          {
+            "node": "Increment Poll Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Mailbox Timeout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Poll Attempt": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Inbox Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Mailbox Timeout": {
+      "main": [
+        [
+          {
+            "node": "Loop Mailboxes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
