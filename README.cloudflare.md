@@ -72,6 +72,7 @@ npx wrangler d1 migrations apply DB --remote
 ```
 
 迁移文件在：
+
 - `migrations/0001_init.sql`
 - `migrations/0002_r2_cache.sql`（旧版，已废弃）
 - `migrations/0003_kv_cache.sql`（新版 KV 缓存元数据）
@@ -83,6 +84,7 @@ npx wrangler d1 migrations apply DB --remote
 KV Namespace 建议命名为：`grok2api-cache`
 
 如果你使用 GitHub Actions（推荐），会在部署前自动：
+
 - 创建（或复用）D1 数据库：`grok2api`
 - 创建（或复用）KV namespace：`grok2api-cache`
 - 自动绑定到 Worker（无需你手动填任何 ID）
@@ -94,6 +96,7 @@ npx wrangler kv namespace create grok2api-cache
 ```
 
 然后把输出的 `id` 填到 `wrangler.toml`：
+
 - `[[kv_namespaces]]`
   - `binding = "KV_CACHE"`
   - `id = "<你的namespace id>"`
@@ -120,6 +123,7 @@ npx wrangler deploy
 ```
 
 部署后检查：
+
 - `GET https://<你的域名或workers.dev>/health`
 - 打开 `https://<你的域名或workers.dev>/login`
 
@@ -130,6 +134,7 @@ python scripts/smoke_test.py --base-url https://<你的域名或workers.dev>
 ```
 
 默认管理员账号密码：
+
 - `admin / admin`
 
 强烈建议登录后立刻修改（在「设置」里改 `admin_password` / `admin_username`）。
@@ -159,6 +164,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml config
 ```
 
 触发策略保持不变：
+
 - `push` 到 `main`：自动触发 Cloudflare 部署作业
 - `workflow_dispatch`：可手动选择 `cloudflare/docker/both`
 - `v*` tag：用于 Docker 构建发布链路
@@ -224,9 +230,11 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml config
 - Quota semantics: remaining_queries = -1 means unknown quota; frontend should use quota_known / heavy_quota_known for judgement
 
 ---
+
 ## 9) 部署到 Pages（可选，但不推荐用于“定时清理”）
 
 仓库已提供 Pages Advanced Mode 入口：
+
 - `app/static/_worker.js`
 
 部署静态目录：
@@ -236,10 +244,12 @@ npx wrangler pages deploy app/static --project-name <你的Pages项目名> --com
 ```
 
 然后在 Pages 项目设置里添加绑定（名称必须匹配代码）：
+
 - D1：绑定名 `DB`
 - KV：绑定名 `KV_CACHE`
 
 注意：
+
 - **自动清理依赖 Cron Trigger**，目前更推荐用 Workers 部署该项目以保证定时清理稳定运行。
 
 ---

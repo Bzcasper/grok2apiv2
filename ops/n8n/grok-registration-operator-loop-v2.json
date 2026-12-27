@@ -88,10 +88,7 @@
       "name": "Operator Form",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.6,
-      "position": [
-        -1160,
-        0
-      ],
+      "position": [-1160, 0],
       "webhookId": "bf28bbe0-3fc4-4e2c-9e2b-f5473ea008dd"
     },
     {
@@ -122,10 +119,7 @@
       "name": "Token Ingest Mode?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        -920,
-        0
-      ]
+      "position": [-920, 0]
     },
     {
       "parameters": {
@@ -135,10 +129,7 @@
       "name": "Split Operator Tokens",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        -680,
-        -320
-      ]
+      "position": [-680, -320]
     },
     {
       "parameters": {
@@ -149,10 +140,7 @@
       "name": "Loop Operator Tokens",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [
-        -440,
-        -320
-      ]
+      "position": [-440, -320]
     },
     {
       "parameters": {
@@ -187,10 +175,7 @@
       "name": "Ingest Operator Token",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        -180,
-        -320
-      ],
+      "position": [-180, -320],
       "credentials": {
         "httpHeaderAuth": {
           "id": "grokRegisterIngestAuth01",
@@ -206,10 +191,7 @@
       "name": "Sanitize Ingest Result",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        80,
-        -320
-      ]
+      "position": [80, -320]
     },
     {
       "parameters": {
@@ -219,10 +201,7 @@
       "name": "Token Run Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        -180,
-        -540
-      ]
+      "position": [-180, -540]
     },
     {
       "parameters": {
@@ -232,10 +211,7 @@
       "name": "Prepare Mailbox Jobs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        -680,
-        320
-      ]
+      "position": [-680, 320]
     },
     {
       "parameters": {
@@ -246,10 +222,7 @@
       "name": "Loop Mailboxes",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [
-        -440,
-        320
-      ]
+      "position": [-440, 320]
     },
     {
       "parameters": {
@@ -267,10 +240,7 @@
       "name": "Create Rotating Mailbox",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
-      "position": [
-        -180,
-        320
-      ]
+      "position": [-180, 320]
     },
     {
       "parameters": {
@@ -280,10 +250,7 @@
       "name": "Initialize Poll State",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        80,
-        320
-      ]
+      "position": [80, 320]
     },
     {
       "parameters": {
@@ -293,10 +260,7 @@
       "name": "Wait Before Inbox Poll",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        340,
-        320
-      ]
+      "position": [340, 320]
     },
     {
       "parameters": {
@@ -309,10 +273,7 @@
       "name": "Poll Inbox",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
-      "position": [
-        600,
-        320
-      ]
+      "position": [600, 320]
     },
     {
       "parameters": {
@@ -342,10 +303,7 @@
       "name": "Inbox Has Mail?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        860,
-        320
-      ]
+      "position": [860, 320]
     },
     {
       "parameters": {
@@ -355,10 +313,7 @@
       "name": "Mark Mailbox Found",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1110,
-        180
-      ]
+      "position": [1110, 180]
     },
     {
       "parameters": {
@@ -388,10 +343,7 @@
       "name": "Can Poll Again?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        1110,
-        420
-      ]
+      "position": [1110, 420]
     },
     {
       "parameters": {
@@ -401,10 +353,7 @@
       "name": "Increment Poll Attempt",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1360,
-        360
-      ]
+      "position": [1360, 360]
     },
     {
       "parameters": {
@@ -414,10 +363,7 @@
       "name": "Mark Mailbox Timeout",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1360,
-        520
-      ]
+      "position": [1360, 520]
     },
     {
       "parameters": {
@@ -427,10 +373,7 @@
       "name": "Mailbox Run Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        -180,
-        580
-      ]
+      "position": [-180, 580]
     }
   ],
   "connections": {

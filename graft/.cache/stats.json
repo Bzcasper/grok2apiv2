@@ -1,0 +1,16 @@
+{
+  "nodeCount": 1711,
+  "edgeCount": 4522,
+  "languages": [
+    "javascript",
+    "python",
+    "typescript"
+  ],
+  "totalCount": 1711,
+  "readyCount": 0,
+  "staleCount": 6,
+  "dirty": true,
+  "syncing": false,
+  "syncedAt": "2026-09-12T15:37:04.167Z",
+  "lastFile": "api_solver.py"
+}

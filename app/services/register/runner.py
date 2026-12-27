@@ -167,11 +167,11 @@ class RegisterRunner:
         with curl_requests.Session(impersonate=DEFAULT_IMPERSONATE) as session:
             html = session.get(start_url, timeout=15).text
 
-            key_match = re.search(r'sitekey":"(0x4[a-zA-Z0-9_-]+)"', html)
+            key_match = re.search(r'sitekey\\*":\\*"(0x4[a-zA-Z0-9_-]+)\\*"', html)
             if key_match:
                 self._config["site_key"] = key_match.group(1)
 
-            tree_match = re.search(r'next-router-state-tree":"([^"]+)"', html)
+            tree_match = re.search(r'next-router-state-tree\\*":\\*"([^"]+)"', html)
             if tree_match:
                 self._config["state_tree"] = tree_match.group(1)
 

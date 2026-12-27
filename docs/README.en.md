@@ -134,7 +134,9 @@ Auto register will:
   - If any TOS/BirthDate/NSFW step fails, the registration attempt is marked as failed and the UI will show the reason
 
 Required config keys (Admin -> Config, `register.*`):
-- `register.worker_domain` / `register.email_domain` / `register.admin_password`: temp-mail Worker settings
+- `register.worker_domain` / `register.email_domain`: temp-mail Worker settings (`worker_domain` may be a full `https://` URL)
+- `register.email_api_mode`: `auto` (recommended), `legacy` (`/admin/new_address` + JWT), or `simple` (`/mailbox/create` + address lookup)
+- `register.admin_password`: required only for `legacy`; leave empty for `simple`
 - `register.solver_url` / `register.solver_browser_type` / `register.solver_threads`: local solver settings
 - Optional: `register.yescaptcha_key` (when set, YesCaptcha is preferred and local solver is not required)
 
@@ -372,7 +374,8 @@ When upgrading from older versions, the service will keep existing local data an
 | | `admin_assets_batch_size` | Admin cleanup batch | Batch concurrency for admin asset stats/cleanup. Recommended 10. | `10` |
 | **register** | `worker_domain` | Worker domain | Temp-mail Worker domain (without `https://`). | `""` |
 | | `email_domain` | Email domain | Temp-mail domain, e.g. `example.com`. | `""` |
-| | `admin_password` | Worker admin password | Admin password/key for the temp-mail Worker panel. | `""` |
+| | `email_api_mode` | Email API mode | `auto` / `legacy` / `simple`; use `simple` for a lightweight Worker without mailbox JWTs. | `"auto"` |
+| | `admin_password` | Worker admin password | Required only for the `legacy` email API mode. | `""` |
 | | `yescaptcha_key` | YesCaptcha key | Optional. Prefer YesCaptcha when set. | `""` |
 | | `solver_url` | Solver URL | Local Turnstile solver URL. | `http://127.0.0.1:5072` |
 | | `solver_browser_type` | Solver browser | `chromium` / `chrome` / `msedge` / `camoufox`. | `camoufox` |

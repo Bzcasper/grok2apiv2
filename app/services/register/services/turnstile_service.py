@@ -30,7 +30,13 @@ class TurnstileService:
             or "http://127.0.0.1:5072"
         ).strip()
         self.yescaptcha_api = "https://api.yescaptcha.com"
+        self.gateway_auth_token = os.getenv("GATEWAY_AUTH_TOKEN", "").strip()
         self.last_error: Optional[str] = None
+
+    def _solver_headers(self) -> dict[str, str]:
+        if self.gateway_auth_token:
+            return {"Authorization": f"Bearer {self.gateway_auth_token}"}
+        return {}
 
     def create_task(self, siteurl: str, sitekey: str) -> str:
         """Create a Turnstile task and return task ID."""
@@ -57,6 +63,7 @@ class TurnstileService:
         response = requests.get(
             f"{self.solver_url}/turnstile",
             params={"url": siteurl, "sitekey": sitekey},
+            headers=self._solver_headers(),
             timeout=20,
         )
         response.raise_for_status()
@@ -127,6 +134,7 @@ class TurnstileService:
                 response = requests.get(
                     f"{self.solver_url}/result",
                     params={"id": task_id},
+                    headers=self._solver_headers(),
                     timeout=20,
                 )
                 response.raise_for_status()

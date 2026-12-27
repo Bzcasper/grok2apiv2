@@ -8,7 +8,7 @@ video_poster_preview = false
 timeout = 120
 base_proxy_url = ""
 asset_proxy_url = ""
-cf_clearance = ""
+cf_clearance = "QvwOJxofM38YZBHo30OkOyThxCwLHHzqH6YAroiovHk-1789414880.4776716-1.0.1.1-5E9R91oobfLpDuK_Umnm6gx7jzvxN2qrIcovPmU.jPiFB2VKwCeErUw4oTkkHDmoVQet8DE9BBcQOimxn6livwU9JOak1xKrfQLyLQECeW_3W6OGZRSVBpUBijo3n1wx"
 max_retry = 3
 retry_status_codes = [401,429,403]
 image_generation_method = "legacy"
@@ -46,6 +46,12 @@ admin_assets_batch_size = 10
 worker_domain = ""
 email_domain = ""
 admin_password = ""
+# auto: legacy when admin_password is set, otherwise simple.
+# legacy: POST /admin/new_address + GET /api/mails.
+# simple: POST /mailbox/create + GET /emails/{address}.
+# For a custom Cloudflare temp-mail domain, set worker_domain to the worker URL and
+# email_domain to the custom domain, or use EMAIL_UPSTREAMS_JSON to map domains to workers.
+email_api_mode = "auto"
 yescaptcha_key = ""
 solver_url = "http://127.0.0.1:5072"
 # 推荐 camoufox（对 accounts.x.ai 的 Turnstile 成功率更高）；若环境未安装会自动回退到 chromium。

@@ -71,9 +71,10 @@ const LOCALE_MAP = {
   },
   "register": {
     "label": "自动注册",
-    "worker_domain": { title: "Worker 域名", desc: "临时邮箱 Worker 的域名（不含 https://）。" },
+    "worker_domain": { title: "Worker 域名", desc: "临时邮箱 Worker 域名，可填写完整 https:// URL。" },
     "email_domain": { title: "邮箱域名", desc: "临时邮箱使用的域名，如 example.com。" },
-    "admin_password": { title: "邮箱管理密码", desc: "Worker 后台的管理密钥。" },
+    "email_api_mode": { title: "邮箱 API 模式", desc: "auto / legacy / simple；轻量 /mailbox/create Worker 使用 simple。" },
+    "admin_password": { title: "邮箱管理密码", desc: "仅 legacy 邮箱 API 模式需要。" },
     "yescaptcha_key": { title: "YesCaptcha Key", desc: "可选。填写后优先使用 YesCaptcha。" },
     "solver_url": { title: "Solver 地址", desc: "本地 Turnstile Solver 地址，默认 http://127.0.0.1:5072。" },
     "solver_browser_type": { title: "Solver 浏览器", desc: "Solver 使用的浏览器类型：chromium / chrome / msedge / camoufox。建议使用 camoufox（对 accounts.x.ai 成功率更高）。" },

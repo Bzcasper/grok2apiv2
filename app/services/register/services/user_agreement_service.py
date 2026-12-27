@@ -25,20 +25,24 @@ class UserAgreementService:
         user_agent: Optional[str] = None,
         cf_clearance: Optional[str] = None,
         timeout: int = 15,
+        version: int = 5,
     ) -> Dict[str, Any]:
         """
-        同意 TOS 版本。
+        同意 TOS 版本 (默认 v5)。
         返回: {
             ok: bool,
+            version: int,
             hex_reply: str,
             status_code: int | None,
             grpc_status: str | None,
             error: str | None
         }
         """
+        version = max(1, int(version or 5))
         if not sso:
             return {
                 "ok": False,
+                "version": version,
                 "hex_reply": "",
                 "status_code": None,
                 "grpc_status": None,
@@ -47,6 +51,7 @@ class UserAgreementService:
         if not sso_rw:
             return {
                 "ok": False,
+                "version": version,
                 "hex_reply": "",
                 "status_code": None,
                 "grpc_status": None,
@@ -71,11 +76,18 @@ class UserAgreementService:
             "user-agent": user_agent or DEFAULT_USER_AGENT,
         }
 
-        data = (
-            b"\x00\x00\x00\x00"  # 头部
-            b"\x02"  # 长度
-            b"\x10\x01"  # Field 2 = 1
-        )
+        encoded = bytearray()
+        remaining = version
+        while True:
+            chunk = remaining & 0x7F
+            remaining >>= 7
+            if remaining:
+                encoded.append(chunk | 0x80)
+            else:
+                encoded.append(chunk)
+                break
+        body = b"\x10" + bytes(encoded)  # Field 2 (varint) = accepted version
+        data = b"\x00\x00\x00\x00" + bytes([len(body)]) + body
 
         try:
             response = requests.post(
@@ -100,6 +112,7 @@ class UserAgreementService:
 
             return {
                 "ok": ok,
+                "version": version,
                 "hex_reply": hex_reply,
                 "status_code": response.status_code,
                 "grpc_status": grpc_status,
@@ -108,6 +121,7 @@ class UserAgreementService:
         except Exception as e:
             return {
                 "ok": False,
+                "version": version,
                 "hex_reply": "",
                 "status_code": None,
                 "grpc_status": None,

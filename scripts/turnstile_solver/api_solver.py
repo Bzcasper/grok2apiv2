@@ -7,6 +7,9 @@ import logging
 import asyncio
 from typing import Optional, Union
 import argparse
+import json
+import shutil
+import tempfile
 from quart import Quart, request, jsonify
 try:
     from camoufox.async_api import AsyncCamoufox
@@ -17,7 +20,7 @@ try:
     from patchright.async_api import async_playwright
 except Exception:  # pragma: no cover
     from playwright.async_api import async_playwright
-from db_results import init_db, save_result, load_result, cleanup_old_results
+from db_results import commit_volume, init_db, save_result, load_result, cleanup_old_results
 from browser_configs import browser_config
 from rich.console import Console
 from rich.panel import Panel
@@ -76,6 +79,7 @@ class TurnstileAPIServer:
         self.thread_count = thread
         self.proxy_support = proxy_support
         self.browser_pool = asyncio.Queue()
+        self._profile_copies = {}
         self.use_random_config = use_random_config
         self.browser_name = browser_name
         self.browser_version = browser_version
@@ -180,7 +184,26 @@ class TurnstileAPIServer:
         elif self.browser_type == "camoufox":
             if AsyncCamoufox is None:
                 raise RuntimeError("camoufox is not installed. Please install camoufox or use --browser_type chromium.")
-            camoufox = AsyncCamoufox(headless=self.headless)
+            headless_mode = os.getenv("CAMOUFOX_HEADLESS_MODE") or self.headless
+            camoufox_options = {"headless": headless_mode}
+            if executable_path := os.getenv("CAMOUFOX_EXECUTABLE_PATH"):
+                camoufox_options["executable_path"] = executable_path
+            if os.getenv("MODAL_DATA_DIR"):
+                # Modal currently runs containers under gVisor.  The pinned
+                # Firefox 135 binary works there only with its nested content
+                # sandboxes disabled (the standalone Modal spike proves this
+                # exact launch configuration before deployment).
+                camoufox_options["firefox_user_prefs"] = {
+                    "security.sandbox.content.level": 0,
+                    "security.sandbox.rdd.level": 0,
+                    "security.sandbox.gpu.level": 0,
+                }
+                camoufox_options["env"] = {
+                    "MOZ_DISABLE_CONTENT_SANDBOX": "1",
+                    "MOZ_DISABLE_GMP_SANDBOX": "1",
+                    "MOZ_DISABLE_RDD_SANDBOX": "1",
+                }
+            camoufox = AsyncCamoufox(**camoufox_options)
 
         browser_configs = []
         for _ in range(self.thread_count):
@@ -258,6 +281,53 @@ class TurnstileAPIServer:
                 logger.debug(f"Browser {i+1} config: {config['browser_name']} {config['browser_version']}")
                 logger.debug(f"Browser {i+1} User-Agent: {config['useragent']}")
                 logger.debug(f"Browser {i+1} Sec-CH-UA: {config['sec_ch_ua']}")
+
+    async def _new_browser_context(self, browser, context_options):
+        """Create an ephemeral context seeded from the persisted Camoufox base."""
+        options = dict(context_options)
+        profile_temp = None
+        if self.browser_type == "camoufox":
+            data_dir = os.getenv("MODAL_DATA_DIR")
+            profile_dir = os.getenv("CAMOUFOX_PROFILE_DIR") or (
+                os.path.join(data_dir, "camoufox-profile") if data_dir else ""
+            )
+            if profile_dir:
+                os.makedirs(profile_dir, exist_ok=True)
+                profile_temp = tempfile.mkdtemp(prefix="camoufox-solve-")
+                base_state = os.path.join(profile_dir, "storage-state.json")
+                ephemeral_state = os.path.join(profile_temp, "storage-state.json")
+                if os.path.isfile(base_state):
+                    try:
+                        with open(base_state, "r", encoding="utf-8") as handle:
+                            json.load(handle)
+                        shutil.copy2(base_state, ephemeral_state)
+                        options["storage_state"] = ephemeral_state
+                    except (OSError, json.JSONDecodeError):
+                        pass
+        context = await browser.new_context(**options)
+        if profile_temp:
+            self._profile_copies[id(context)] = profile_temp
+        return context
+
+    async def _persist_browser_context(self, context):
+        profile_temp = self._profile_copies.pop(id(context), None)
+        if not profile_temp:
+            return
+        try:
+            state_path = os.path.join(profile_temp, "storage-state.json")
+            await asyncio.wait_for(context.storage_state(path=state_path), timeout=10)
+            data_dir = os.getenv("MODAL_DATA_DIR")
+            profile_dir = os.getenv("CAMOUFOX_PROFILE_DIR") or (
+                os.path.join(data_dir, "camoufox-profile") if data_dir else ""
+            )
+            if profile_dir:
+                os.makedirs(profile_dir, exist_ok=True)
+                staged = os.path.join(profile_dir, ".storage-state.json.tmp")
+                shutil.copy2(state_path, staged)
+                os.replace(staged, os.path.join(profile_dir, "storage-state.json"))
+                await commit_volume()
+        finally:
+            shutil.rmtree(profile_temp, ignore_errors=True)
 
     async def _periodic_cleanup(self):
         """Periodic cleanup of old results every hour"""
@@ -578,7 +648,7 @@ class TurnstileAPIServer:
         }};
         """
 
-        await page.evaluate(script)
+        await asyncio.wait_for(page.evaluate(script), timeout=10)
         if self.debug:
             logger.debug(f"Browser {index}: Injected CAPTCHA directly into website with sitekey: {websiteKey}")
 
@@ -643,7 +713,7 @@ class TurnstileAPIServer:
                                 'sec-ch-ua': browser_config['sec_ch_ua']
                             }
                         
-                        context = await browser.new_context(**context_options)
+                        context = await self._new_browser_context(browser, context_options)
                     except ValueError:
                         raise ValueError(f"Invalid proxy format: {proxy}")
                 else:
@@ -666,7 +736,7 @@ class TurnstileAPIServer:
                                 'sec-ch-ua': browser_config['sec_ch_ua']
                             }
                         
-                        context = await browser.new_context(**context_options)
+                        context = await self._new_browser_context(browser, context_options)
                     elif len(parts) == 3:
                         if self.debug:
                             logger.debug(f"Browser {index}: Creating context with proxy {proxy}")
@@ -680,7 +750,7 @@ class TurnstileAPIServer:
                                 'sec-ch-ua': browser_config['sec_ch_ua']
                             }
                         
-                        context = await browser.new_context(**context_options)
+                        context = await self._new_browser_context(browser, context_options)
                     else:
                         raise ValueError(f"Invalid proxy format: {proxy}")
             else:
@@ -702,7 +772,7 @@ class TurnstileAPIServer:
                     'sec-ch-ua': browser_config['sec_ch_ua']
                 }
             
-            context = await browser.new_context(**context_options)
+            context = await self._new_browser_context(browser, context_options)
 
         page = await context.new_page()
         
@@ -759,7 +829,10 @@ class TurnstileAPIServer:
                 try:
                     # Безопасная проверка количества элементов с токеном
                     try:
-                        count = await locator.count()
+                        # Camoufox can leave a Playwright transport connected
+                        # but unresponsive. Do not let one locator monopolize a
+                        # browser slot or leave a task processing forever.
+                        count = await asyncio.wait_for(locator.count(), timeout=2)
                     except Exception as e:
                         if self.debug:
                             logger.debug(f"Browser {index}: Locator count failed on attempt {attempt + 1}: {str(e)}")
@@ -832,7 +905,8 @@ class TurnstileAPIServer:
                 logger.debug(f"Browser {index}: Closing browser context and cleaning up")
             
             try:
-                await context.close()
+                await self._persist_browser_context(context)
+                await asyncio.wait_for(context.close(), timeout=10)
                 if self.debug:
                     logger.debug(f"Browser {index}: Context closed successfully")
             except Exception as e:
@@ -881,7 +955,26 @@ class TurnstileAPIServer:
         })
 
         try:
-            asyncio.create_task(self._solve_turnstile(task_id=task_id, url=url, sitekey=sitekey, action=action, cdata=cdata))
+            async def solve_with_deadline():
+                solve_task = asyncio.create_task(
+                    self._solve_turnstile(
+                        task_id=task_id, url=url, sitekey=sitekey,
+                        action=action, cdata=cdata,
+                    )
+                )
+                done, _ = await asyncio.wait({solve_task}, timeout=120)
+                if not done:
+                    # Never leave API clients polling forever if a browser
+                    # transport wedges. The abandoned context is reclaimed on
+                    # the next Modal container lifecycle.
+                    await save_result(task_id, "turnstile", {
+                        "value": "CAPTCHA_FAIL",
+                        "elapsed_time": 120,
+                        "error": "solver deadline exceeded",
+                    })
+                    solve_task.cancel()
+
+            asyncio.create_task(solve_with_deadline())
 
             if self.debug:
                 logger.debug(f"Request completed with taskid {task_id}.")
